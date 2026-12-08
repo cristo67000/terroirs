@@ -34,14 +34,18 @@ button { -webkit-tap-highlight-color: transparent; }
 .icone { width: 1.5rem; height: 1.5rem; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 .icone .plein { fill: currentColor; stroke: none; }
 
-/* Une couleur par région : `--cr` est lue par les liserés et les points. */
-.region-alsace { --cr: hsl(95, 50%, 36%); } .region-beaujolais { --cr: hsl(318, 45%, 42%); }
-.region-bordeaux { --cr: hsl(345, 60%, 36%); } .region-bourgogne { --cr: hsl(12, 62%, 42%); }
-.region-champagne { --cr: hsl(46, 70%, 38%); } .region-corse { --cr: hsl(222, 50%, 46%); }
-.region-jura { --cr: hsl(62, 60%, 33%); } .region-languedoc { --cr: hsl(28, 70%, 40%); }
-.region-loire { --cr: hsl(152, 50%, 32%); } .region-provence { --cr: hsl(300, 35%, 45%); }
-.region-rhone { --cr: hsl(268, 42%, 46%); } .region-roussillon { --cr: hsl(2, 62%, 44%); }
-.region-savoie-bugey { --cr: hsl(185, 55%, 32%); } .region-sud-ouest { --cr: hsl(205, 55%, 38%); }
+/* Une couleur par région : `--cr` est lue par les liserés, les points et les
+ * textes. Chaque région donne sa teinte ; la clarté est réglée pour qu'un texte
+ * de cette couleur reste lisible (4,5 : 1 au moins) sur la craie, et le thème
+ * sombre la remonte d'un coup pour toutes (`--l-sombre`, theme.css). */
+.region-alsace { --h: 95; --s: 50%; --l: 30%; } .region-beaujolais { --h: 318; --s: 45%; --l: 42%; }
+.region-bordeaux { --h: 345; --s: 60%; --l: 36%; } .region-bourgogne { --h: 12; --s: 62%; --l: 42%; }
+.region-champagne { --h: 46; --s: 75%; --l: 29%; } .region-corse { --h: 222; --s: 50%; --l: 46%; }
+.region-jura { --h: 62; --s: 65%; --l: 27%; } .region-languedoc { --h: 28; --s: 70%; --l: 38%; }
+.region-loire { --h: 152; --s: 50%; --l: 32%; } .region-provence { --h: 300; --s: 35%; --l: 45%; }
+.region-rhone { --h: 268; --s: 42%; --l: 46%; } .region-roussillon { --h: 2; --s: 62%; --l: 44%; }
+.region-savoie-bugey { --h: 185; --s: 55%; --l: 32%; } .region-sud-ouest { --h: 205; --s: 55%; --l: 38%; }
+[class*=" region-"], [class^="region-"] { --cr: hsl(var(--h), var(--s), var(--l-sombre, var(--l))); }
 
 /* Les couleurs du vin : une goutte par type. */
 .couleurs { display: inline-flex; align-items: center; gap: .28rem; flex-wrap: wrap; }
@@ -87,6 +91,14 @@ button { -webkit-tap-highlight-color: transparent; }
 #barre .sous-titre { margin: 0; color: var(--encre-legere); font: italic .9rem var(--serif); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @media (max-width: 25rem) { #barre .sous-titre { display: none; } }
 #barre .bouton-rond[aria-current="true"] { border-color: var(--accent); color: var(--accent); background: var(--accent-clair); }
+/* « Retour » n'existe que sur le Guide et les Réglages, ouverts par-dessus un
+ * onglet ; la loupe est inutile là où le champ de recherche est sous les yeux. */
+#b-retour { display: none; }
+body[data-vue="guide"] #b-retour, body[data-vue="reglages"] #b-retour { display: inline-flex; }
+body[data-vue="vins"] #b-chercher { display: none; }
+@media (max-width: 25rem) {
+  body[data-vue="guide"] #barre .marque-dessin, body[data-vue="reglages"] #barre .marque-dessin { display: none; }
+}
 
 #scene { max-width: 46rem; margin: 0 auto; padding: 0 1rem 2rem; }
 
@@ -121,7 +133,7 @@ button { -webkit-tap-highlight-color: transparent; }
 #q::placeholder, .champ-filtre input::placeholder { color: var(--encre-legere); }
 #q-vider {
   position: absolute; right: 1.4rem; top: 50%; transform: translateY(-50%);
-  width: 2.4rem; height: 2.4rem; border: 0; border-radius: 50%;
+  width: 2.75rem; height: 2.75rem; border: 0; border-radius: 50%;
   background: transparent; color: var(--encre-legere); cursor: pointer;
 }
 
@@ -133,7 +145,7 @@ button { -webkit-tap-highlight-color: transparent; }
 .filtres::-webkit-scrollbar { display: none; }
 .filtre {
   flex: none; display: inline-flex; align-items: center; gap: .4rem;
-  min-height: 2.4rem; padding: .3rem .8rem; border-radius: 999px;
+  min-height: 2.75rem; padding: .3rem .9rem; border-radius: 999px;
   border: 1px solid var(--trait); background: var(--carte); cursor: pointer; font-size: .9rem; white-space: nowrap;
 }
 .filtre.actif { background: var(--accent); border-color: var(--accent); color: var(--sur-accent); font-weight: 600; }
@@ -142,9 +154,32 @@ button { -webkit-tap-highlight-color: transparent; }
 .filtre.actif .point-region { box-shadow: 0 0 0 2px var(--sur-accent); }
 
 .segments { display: flex; gap: 0; margin: .2rem 0 .9rem; border: 1px solid var(--trait-fort); border-radius: 999px; overflow: hidden; background: var(--carte); }
-.segments button { flex: 1; min-height: 2.6rem; padding: .35rem .6rem; border: 0; background: transparent; cursor: pointer; font-size: .92rem; }
+.segments button { flex: 1; min-height: 2.75rem; padding: .35rem .6rem; border: 0; background: transparent; cursor: pointer; font-size: .92rem; }
 .segments button + button { border-left: 1px solid var(--trait); }
 .segments button[aria-pressed="true"] { background: var(--accent); color: var(--sur-accent); font-weight: 600; }
+
+/* Une barre qui reste en haut de l'écran pendant que la liste défile : le
+ * champ et les filtres d'une longue liste. */
+.barre-collante {
+  position: sticky; top: 0; z-index: 5; margin: 0 -1rem; padding: .45rem 1rem 0;
+  background: var(--fond); box-shadow: var(--ombre-bord);
+}
+.barre-collante .champ-filtre { margin: 0 0 .5rem; }
+
+/* L'index des initiales, sur le bord droit d'une liste alphabétique. */
+.avec-index { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: .15rem; }
+.index-lettres {
+  position: sticky; top: 8.6rem; align-self: start; z-index: 4;
+  display: flex; flex-direction: column; margin-right: -.85rem; padding: .3rem 0;
+  max-height: calc(100vh - 14.5rem); max-height: calc(100dvh - 14.5rem);
+  touch-action: none; user-select: none; -webkit-user-select: none;
+}
+.index-lettres button {
+  flex: 0 1 1.4rem; min-height: 0; width: 1.7rem; padding: 0; border: 0; background: transparent;
+  color: var(--accent); font: 700 .7rem/1 var(--sans); cursor: pointer;
+}
+#cepages-liste .lettre { scroll-margin-top: 8.4rem; }
+.choix-vignoble { margin: 0 0 .8rem; }
 
 /* ————— Listes ————— */
 
@@ -168,6 +203,8 @@ button { -webkit-tap-highlight-color: transparent; }
 .fiche-ligne.type-c { border-left-color: var(--or); }
 .fiche-ligne.type-p { border-left-color: var(--warn); }
 .fiche-ligne.type-g { border-left-color: var(--encre-legere); }
+.fiche-ligne.type-m { border-left-color: var(--cr, var(--accent)); }
+.filtres-types { padding-top: .5rem; }
 .fiche-ligne:hover, .fiche-ligne:focus-visible { background: var(--accent-clair); outline: none; }
 .fiche-ligne:focus-visible { box-shadow: inset 0 0 0 2px var(--accent); }
 mark.trouve { background: var(--surligne); color: inherit; border-radius: 3px; box-shadow: 0 0 0 1px var(--surligne); }
@@ -189,6 +226,33 @@ mark.trouve { background: var(--surligne); color: inherit; border-radius: 3px; b
 
 /* ————— Accueil ————— */
 
+/* Un titre de rubrique et, à sa droite, une action discrète. */
+.rubrique-tete { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; }
+.rubrique-tete .lien-discret { min-height: 0; padding: .2rem 0; font-size: .82rem; }
+
+/* « Reprendre » : les dernières fiches ouvertes, en une rangée à faire défiler. */
+.reprises {
+  display: flex; gap: .5rem; overflow-x: auto; margin: 0 -1rem; padding: .1rem 1rem .5rem;
+  scrollbar-width: none; -webkit-overflow-scrolling: touch; scroll-snap-type: x proximity;
+}
+.reprises::-webkit-scrollbar { display: none; }
+.reprise {
+  flex: none; display: flex; flex-direction: column; gap: .2rem; width: 9.2rem; min-height: 4.4rem; padding: .55rem .7rem .6rem;
+  text-align: left; cursor: pointer; scroll-snap-align: start;
+  border: 1px solid var(--trait); border-left: 4px solid var(--cr, var(--trait-fort)); border-radius: 9px; background: var(--carte);
+  transition: transform .12s ease, border-color .15s ease;
+}
+.reprise.type-c { border-left-color: var(--or); }
+.reprise.type-p { border-left-color: var(--warn); }
+.reprise.type-g { border-left-color: var(--encre-legere); }
+.reprise:hover { border-color: var(--accent); }
+.reprise:active { transform: scale(.98); }
+.reprise-type { font-size: .68rem; text-transform: uppercase; letter-spacing: .06em; color: var(--encre-legere); font-weight: 700; }
+.reprise-nom {
+  font: 600 .98rem/1.2 var(--serif); overflow-wrap: anywhere;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+
 .grille-regions { display: grid; grid-template-columns: repeat(auto-fill, minmax(9.6rem, 1fr)); gap: .5rem; }
 .carte-region {
   display: flex; flex-direction: column; gap: .12rem; text-align: left; padding: .7rem .8rem; min-height: 5.2rem;
@@ -199,6 +263,12 @@ mark.trouve { background: var(--surligne); color: inherit; border-radius: 3px; b
 .carte-region-nom { font: 600 1.1rem/1.2 var(--serif); }
 .carte-region-nombre { font-size: .78rem; color: var(--cr); font-weight: 600; }
 .carte-region-cepages { font-size: .8rem; color: var(--encre-legere); }
+/* Sur un téléphone, les quatorze régions tiennent en un écran : le nom et le
+ * nombre d'appellations ; les cépages sont dans la fiche. */
+@media (max-width: 40rem) {
+  #vins-accueil .carte-region { min-height: 0; padding: .55rem .75rem .6rem; }
+  #vins-accueil .carte-region-cepages { display: none; }
+}
 .acces { display: grid; grid-template-columns: 1fr 1fr; gap: .45rem; }
 .acces-bouton {
   display: flex; flex-direction: column; gap: .15rem; padding: .7rem .85rem; text-align: left;
@@ -215,7 +285,8 @@ mark.trouve { background: var(--surligne); color: inherit; border-radius: 3px; b
 .voisins { display: flex; flex-wrap: wrap; gap: .4rem; margin: .3rem 0; }
 .voisin {
   border: 1px solid var(--trait); border-left: 3px solid var(--cr, var(--trait-fort)); background: var(--carte);
-  border-radius: 8px; padding: .42rem .75rem; cursor: pointer; text-align: left;
+  display: inline-flex; align-items: center; min-height: 2.75rem;
+  border-radius: 8px; padding: .42rem .8rem; cursor: pointer; text-align: left;
   font: 600 .95rem var(--serif);
 }
 .voisin.style { font: 500 .85rem var(--sans); border-left-color: var(--or); color: var(--encre-douce); }
@@ -238,17 +309,17 @@ mark.trouve { background: var(--surligne); color: inherit; border-radius: 3px; b
 }
 .fiche-fermer {
   border: 1px solid var(--trait); background: var(--carte);
-  border-radius: 999px; padding: .5rem 1rem; cursor: pointer; min-height: 2.6rem;
+  border-radius: 999px; padding: .5rem 1rem; cursor: pointer; min-height: 2.75rem;
 }
 .bouton-rond {
   flex: none; display: inline-flex; align-items: center; justify-content: center;
-  width: 2.6rem; height: 2.6rem; padding: 0; border-radius: 50%;
+  width: 2.75rem; height: 2.75rem; padding: 0; border-radius: 50%;
   border: 1px solid var(--trait); background: var(--carte); color: var(--encre-douce); cursor: pointer;
 }
 .bouton-rond:hover, .fiche-fermer:hover { border-color: var(--accent); color: var(--accent); }
 .bouton-etat {
   border: 1px solid var(--trait); background: var(--carte); border-radius: 999px;
-  padding: .5rem .9rem; min-height: 2.6rem; cursor: pointer; font-size: .9rem;
+  padding: .5rem .9rem; min-height: 2.75rem; cursor: pointer; font-size: .9rem;
 }
 .bouton-etat.actif { border-color: var(--warn); color: var(--warn); background: var(--warn-fond); font-weight: 600; }
 .pop { animation: pop .34s cubic-bezier(.3, 1.6, .5, 1); }
@@ -263,7 +334,9 @@ mark.trouve { background: var(--surligne); color: inherit; border-radius: 3px; b
   display: inline-flex; align-items: center; gap: .4rem; padding: .18rem .65rem; border-radius: 999px;
   background: var(--carte); border: 1px solid var(--trait); font-size: .8rem; font-weight: 600; color: var(--encre-douce);
 }
-button.pastille { cursor: pointer; min-height: 1.9rem; }
+/* Une pastille reste fine à l'œil ; sa zone sensible déborde pour le doigt. */
+button.pastille { cursor: pointer; min-height: 1.9rem; position: relative; }
+button.pastille::after { content: ""; position: absolute; inset: -.45rem -.15rem; }
 .pastille-region { border-color: var(--cr, var(--trait)); color: var(--cr, var(--encre-douce)); }
 .pastille-niveau { background: var(--or-clair); border-color: transparent; color: var(--or); }
 .article-nom { margin: 0 0 .35rem; font: 600 2rem/1.12 var(--serif); overflow-wrap: anywhere; letter-spacing: -.005em; }
@@ -292,19 +365,39 @@ a.renvoi {
 a.renvoi.principal { text-decoration-style: solid; font-weight: 600; }
 a.renvoi:hover, a.renvoi:focus-visible { color: var(--accent); }
 
+/* Sur un écran étroit, chaque valeur passe sous son libellé : la colonne des
+ * libellés n'en mange plus le tiers. */
+@media (max-width: 30rem) {
+  .en-bref { grid-template-columns: 1fr; gap: 0; }
+  .en-bref dt { padding-top: .7rem; }
+  .en-bref dt:first-child { padding-top: 0; }
+}
+.lire-suite { display: block; margin: -.5rem 0 .4rem; font-weight: 600; }
+
+/* Le sommaire d'une fiche de région, collé sous la barre de la fiche. */
+.sommaire {
+  position: sticky; top: calc(env(safe-area-inset-top) + 3.55rem); z-index: 2;
+  padding-top: .4rem; padding-bottom: .5rem; background: var(--fond); box-shadow: var(--ombre-bord);
+}
+.sommaire .filtre { font-size: .86rem; border-color: var(--cr, var(--trait)); }
+#fiche .bloc-fiche, #fiche .secteur { scroll-margin-top: 7.6rem; }
+.titre-appellations { margin-bottom: .6rem; }
+.titre-secteur { margin: 1.5rem 0 .1rem; font: 600 1.1rem var(--serif); color: var(--cr, inherit); }
+.secteur:first-child .titre-secteur { margin-top: .6rem; }
+
 .bloc-fiche { margin: 1.4rem 0 0; }
 .titre-sous { margin: 1.6rem 0 .2rem; padding-bottom: .3rem; border-bottom: 2px solid var(--cr, var(--trait-fort)); font: 600 1.25rem var(--serif); }
 .def-sous { margin: .3rem 0 .4rem; }
 .bouton-principal {
-  display: inline-flex; align-items: center; justify-content: center; min-height: 2.7rem; padding: .5rem 1.2rem;
+  display: inline-flex; align-items: center; justify-content: center; min-height: 2.75rem; padding: .5rem 1.2rem;
   border: 0; border-radius: 999px; background: var(--accent); color: var(--sur-accent); font-weight: 600; cursor: pointer;
 }
 .bouton-carte-fiche { margin: 0 0 .2rem; }
 .bouton-discret {
-  min-height: 2.5rem; padding: .4rem 1rem; border-radius: 999px; border: 1px solid var(--trait-fort);
+  min-height: 2.75rem; padding: .4rem 1rem; border-radius: 999px; border: 1px solid var(--trait-fort);
   background: transparent; cursor: pointer;
 }
-.lien-discret { border: 0; background: none; color: var(--accent); cursor: pointer; padding: .4rem 0; font-size: .92rem; text-decoration: underline; }
+.lien-discret { border: 0; background: none; color: var(--accent); cursor: pointer; min-height: 2.75rem; padding: .4rem 0; font-size: .92rem; text-decoration: underline; }
 .repli summary { cursor: pointer; padding: .5rem 0; color: var(--accent); font-weight: 600; }
 .liste-guide { margin: .2rem 0 0; padding-left: 1.2rem; }
 .liste-guide li { margin: .25rem 0; font: 1rem/1.5 var(--texte); }
@@ -349,14 +442,18 @@ a.renvoi:hover, a.renvoi:focus-visible { color: var(--accent); }
 
 .legende-notes { display: flex; align-items: center; gap: .3rem; font-size: .8rem; color: var(--encre-legere); margin: 0 0 .6rem; }
 .case-legende { display: inline-flex; align-items: center; justify-content: center; width: 1.5rem; height: 1.5rem; border-radius: 4px; background: var(--nc); font-weight: 700; font-size: .75rem; }
-.tableau-cadre { overflow-x: auto; margin: 0 -1rem; padding: 0 1rem .4rem; -webkit-overflow-scrolling: touch; }
+/* Le tableau défile dans son cadre, dans les deux sens : la ligne des années
+ * et la colonne des vignobles y restent collées. */
+.tableau-cadre { overflow: auto; max-height: calc(100vh - 12.5rem); max-height: calc(100dvh - 12.5rem); margin: 0 -1rem; padding: 0 1rem .4rem; -webkit-overflow-scrolling: touch; }
+.tableau-millesimes thead th { position: sticky; top: 0; z-index: 3; background: var(--fond); height: 1.9rem; }
+.tableau-millesimes thead .coin { left: -1rem; z-index: 4; }
 .tableau-millesimes { border-collapse: separate; border-spacing: 2px; font-size: .8rem; }
 .tableau-millesimes th { font-weight: 600; color: var(--encre-legere); }
 .tableau-millesimes .ligne-zone { position: sticky; left: -1rem; z-index: 2; background: var(--fond); text-align: left; padding: 0 .4rem 0 0; min-width: 8.2rem; max-width: 9rem; }
 .lien-zone { border: 0; background: none; padding: .2rem 0; text-align: left; cursor: pointer; color: var(--encre); font: 600 .8rem/1.15 var(--sans); }
 .col-annee { font-variant-numeric: tabular-nums; }
 .case { padding: 0; background: var(--nc); border-radius: 4px; }
-.case-bouton { width: 1.9rem; height: 1.9rem; border: 0; background: transparent; cursor: pointer; font-weight: 700; font-size: .78rem; }
+.case-bouton { width: 2.5rem; height: 2.5rem; border: 0; background: transparent; cursor: pointer; font-weight: 700; font-size: .85rem; }
 .case.n4 .case-bouton, .case.n5 .case-bouton, .case-legende.n4, .case-legende.n5 { color: #fff; }
 :root[data-theme="sombre"] .case.n5 .case-bouton, :root[data-theme="sombre"] .case-legende.n5 { color: #1a1012; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="clair"]) .case.n5 .case-bouton, :root:not([data-theme="clair"]) .case-legende.n5 { color: #1a1012; } }
@@ -401,6 +498,33 @@ a.renvoi:hover, a.renvoi:focus-visible { color: var(--accent); }
 #mise-a-jour .bouton-principal { background: var(--fond); color: var(--encre); }
 #annonce { display: flex; gap: 1rem; justify-content: space-between; align-items: center; }
 .lien-annonce { border: 0; background: none; font-weight: 700; text-decoration: underline; cursor: pointer; }
+
+/* ————— Sur un ordinateur ————— */
+
+/* À partir de 1024 px de large : les onglets passent sur le côté gauche, et la
+ * fiche s'ouvre dans un volet à droite, à côté de la liste d'où elle vient,
+ * au lieu de la recouvrir. */
+@media (min-width: 64rem) {
+  body { padding-left: 6rem; padding-bottom: 1.5rem; }
+  #onglets {
+    top: 0; right: auto; width: 6rem; flex-direction: column; justify-content: flex-start; gap: .3rem;
+    padding: 1.1rem .45rem; border-top: 0; border-right: 1px solid var(--trait);
+  }
+  #onglets button { flex: none; width: 100%; max-width: none; min-height: 4.1rem; font-size: .78rem; gap: .25rem; }
+  #onglets button:hover { background: var(--accent-clair); }
+  #onglets button[aria-current="true"] { background: var(--accent-clair); }
+  #barre, #scene { max-width: 58rem; }
+  #barre { padding-top: 1rem; }
+
+  #fiche {
+    left: auto; width: min(44rem, 46vw); padding: 0 1.6rem 3rem;
+    border-left: 1px solid var(--trait); box-shadow: -10px 0 28px rgba(43, 29, 34, .1);
+  }
+  body.fiche-ouverte { overflow: auto; padding-right: min(44rem, 46vw); }
+  @keyframes fiche-entre { from { opacity: 0; transform: translateX(1.5rem); } }
+  #mise-a-jour, #annonce { bottom: 1.2rem; }
+  .tableau-cadre { max-height: calc(100vh - 13rem); }
+}
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }

@@ -1,6 +1,7 @@
 'use strict';
 /*
- * La mémoire de l'application : les réglages, les fiches gardées, les fiches lues.
+ * La mémoire de l'application : les réglages, les fiches gardées, les fiches
+ * lues, les dernières fiches ouvertes et les dernières recherches.
  *
  * Tout reste dans l'appareil (localStorage), sous le préfixe « terroirs: ». Une
  * navigation privée peut refuser d'écrire : on garde alors en mémoire vive, le
@@ -49,6 +50,20 @@
     };
   }
 
+  /* Une courte liste, le plus récent d'abord, sans doublon : les dernières
+   * fiches ouvertes, les dernières recherches. */
+  function recente(cle, maximum) {
+    return {
+      toutes: () => lire(cle, []),
+      mettre(valeur) {
+        const liste = lire(cle, []).filter((x) => x !== valeur);
+        liste.unshift(valeur);
+        ecrire(cle, liste.slice(0, maximum));
+      },
+      vider() { ecrire(cle, []); },
+    };
+  }
+
   function toutEffacer() {
     try {
       const cles = [];
@@ -65,6 +80,8 @@
     DEFAUTS, lire, ecrire, reglages, ecrireReglage, toutEffacer,
     favoris: ensemble('favoris'),
     lus: ensemble('lus'),
+    recents: recente('recents', 12),
+    recherches: recente('recherches', 6),
   };
 
 })(window);

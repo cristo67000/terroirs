@@ -754,7 +754,7 @@
   function avancer(etat) {
     ou = { dossier: etat.dossier === undefined ? null : etat.dossier, photo: etat.photo || null };
     recadrage = false;
-    try { racine.history.pushState({ album: ou }, ''); } catch (e) { /* rien */ }
+    try { racine.history.pushState({ album: ou, vue: 'album' }, ''); } catch (e) { /* rien */ }
     dessiner();
     racine.scrollTo(0, 0);
   }
@@ -769,8 +769,11 @@
   /* « Retour » du téléphone : l'historique a déjà reculé. */
   function surRetour(etat) {
     const a = (etat && etat.album) || {};
+    const la = { dossier: a.dossier === undefined ? null : a.dossier, photo: a.photo || null };
+    /* on referme une fiche ouverte depuis l'album : rien n'a bougé dessous */
+    if (!recadrage && la.dossier === ou.dossier && la.photo === ou.photo) return;
     recadrage = false;
-    ou = { dossier: a.dossier === undefined ? null : a.dossier, photo: a.photo || null };
+    ou = la;
     dessiner();
     racine.scrollTo(0, 0);
   }

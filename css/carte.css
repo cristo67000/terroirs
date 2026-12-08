@@ -1,16 +1,19 @@
 /*
  * Terroirs — la carte.
  *
- * Le canevas occupe presque tout l'écran : les doigts y déplacent et zooment
- * la carte (`touch-action: none`), la page défile autour.
+ * Le canevas occupe tout l'écran, de la rangée des régions aux onglets (sa
+ * hauteur est réglée par carte.js) : les doigts y déplacent et zooment la
+ * carte (`touch-action: none`), la page ne défile pas. Ce que l'on touche
+ * s'affiche dans un panneau posé sur le bas de la carte, qui défile seul.
  */
 
 #vue-carte .filtres { padding-top: .5rem; }
 .carte-cadre {
-  position: relative; margin: 0 -1rem; height: calc(100dvh - 17.5rem); min-height: 19rem; max-height: 46rem;
+  position: relative; margin: 0 -1rem; height: calc(100dvh - 12rem); min-height: 17.5rem;
   background: var(--mer); border-top: 1px solid var(--trait); border-bottom: 1px solid var(--trait); overflow: hidden;
 }
-@supports not (height: 100dvh) { .carte-cadre { height: calc(100vh - 17.5rem); } }
+@supports not (height: 100dvh) { .carte-cadre { height: calc(100vh - 12rem); } }
+body[data-vue="carte"] #scene { padding-bottom: 0; }
 @media (min-width: 48rem) { .carte-cadre { margin: 0; border: 1px solid var(--trait); border-radius: var(--rayon); } }
 #carte-toile { display: block; width: 100%; height: 100%; touch-action: none; cursor: grab; outline: none; }
 #carte-toile:active { cursor: grabbing; }
@@ -18,7 +21,7 @@
 
 .carte-boutons { position: absolute; right: .6rem; top: .6rem; display: flex; flex-direction: column; gap: .4rem; }
 .bouton-carte {
-  width: 2.7rem; height: 2.7rem; display: inline-flex; align-items: center; justify-content: center;
+  width: 2.75rem; height: 2.75rem; display: inline-flex; align-items: center; justify-content: center;
   border: 1px solid var(--trait-fort); border-radius: 10px; background: var(--carte); color: var(--encre);
   font-size: 1.4rem; line-height: 1; cursor: pointer; box-shadow: var(--ombre);
 }
@@ -27,7 +30,29 @@
   position: absolute; left: 50%; bottom: .7rem; transform: translateX(-50%); margin: 0; padding: .3rem .9rem;
   border-radius: 999px; background: var(--carte); border: 1px solid var(--trait); font-size: .82rem; color: var(--encre-douce);
 }
-#carte-ici { margin-top: .7rem; min-height: 4rem; }
+.carte-credit {
+  position: absolute; left: .5rem; top: .5rem; margin: 0; padding: .1rem .5rem; border-radius: 999px;
+  background: var(--carte); opacity: .85; font-size: .66rem; color: var(--encre-legere); pointer-events: none;
+}
+
+.carte-panneau {
+  position: absolute; left: 0; right: 0; bottom: 0; z-index: 2; max-height: 52%; overflow-y: auto;
+  overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
+  padding: .7rem 1rem .6rem; background: var(--carte); border-top: 1px solid var(--trait);
+  border-radius: 16px 16px 0 0; box-shadow: 0 -4px 18px rgba(43, 29, 34, .16);
+}
+.carte-panneau.repos { padding-top: .55rem; padding-bottom: .55rem; }
+.carte-panneau.repos p { margin: 0; font-size: .85rem; }
+.carte-panneau p { margin: .3rem 0; }
+.panneau-fermer { position: absolute; top: .45rem; right: .55rem; z-index: 1; }
+.carte-panneau:not(.repos) #carte-ici > :first-child { padding-right: 3rem; }
 #carte-ici .rubrique { margin-top: .4rem; }
+#carte-ici .fiche-ligne:last-child { border-bottom: 0; }
 .ici-denoms { margin: 0 0 .3rem; font: italic .95rem var(--serif); color: var(--accent); }
-.carte-sources { margin-top: 1.2rem; }
+.legende-carte li { font-family: var(--sans); font-size: .92rem; }
+@media (min-width: 48rem) {
+  .carte-panneau {
+    left: .8rem; right: auto; bottom: .8rem; width: 23rem; max-height: 70%;
+    border: 1px solid var(--trait); border-radius: 14px; box-shadow: var(--ombre);
+  }
+}

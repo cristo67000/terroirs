@@ -6,7 +6,9 @@
  * d'appellation (délimitation parcellaire de l'INAO, simplifiée), des plus
  * vastes aux plus petites, puis les premiers crus et les dénominations. On
  * touche la carte : la liste des appellations présentes à cet endroit
- * s'affiche dessous, de la plus précise à la plus générale.
+ * s'affiche dans un panneau, par-dessus le bas de la carte, de la plus
+ * précise à la plus générale. La carte occupe toute la hauteur de l'écran ;
+ * ses cadrages tiennent compte de la place que prend le panneau.
  *
  * Tout est en coordonnées « monde » (projection de Mercator, 0 à K) ; les
  * tracés sont des Path2D construits une fois, que le canevas transforme à
@@ -455,20 +457,29 @@
     animation = requestAnimationFrame(pas);
   }
 
+  /* La hauteur que le panneau cache au bas de la carte ; rien s'il n'en
+   * occupe qu'un coin (grand écran). */
+  function sousPanneau() {
+    const p = document.getElementById('carte-panneau');
+    return p && largeur && p.offsetWidth > largeur * 0.8 ? Math.min(p.offsetHeight, hauteur * 0.6) : 0;
+  }
+
+  /* Cadre une boîte dans la partie de la carte que le panneau laisse voir. */
   function cadrer(bm, anime, zMax) {
     const marge = 28;
+    const bas = sousPanneau();
     const l = Math.max(1e-6, bm[2] - bm[0]);
     const h = Math.max(1e-6, bm[3] - bm[1]);
-    let e = Math.min((largeur - 2 * marge) / l, (hauteur - 2 * marge) / h);
+    let e = Math.min((largeur - 2 * marge) / l, (Math.max(120, hauteur - bas) - 2 * marge) / h);
     e = Math.min(e, echDe(zMax || 13.5));
-    allerA((bm[0] + bm[2]) / 2, (bm[1] + bm[3]) / 2, e, anime);
+    allerA((bm[0] + bm[2]) / 2, (bm[1] + bm[3]) / 2 + bas / 2 / e, e, anime);
   }
 
   function france(anime) {
     selection = null;
-    cadrer(boite([-4.9, 41.3, 9.7, 51.1]), anime);
     ici(null);
     marquerRegion(null);
+    cadrer(boite([-4.9, 41.3, 9.7, 51.1]), anime);
   }
 
   function zoomer(facteur, x, y) {
@@ -523,36 +534,80 @@
     trouvees.sort((x, y) => x.ha - y.ha);
     selection = trouvees.length ? { t: 'a', id: trouvees[0].id } : null;
     ici(trouvees, denoms);
-    demander();
+    /* le panneau vient de grandir : si le point touché passe dessous, la
+     * carte remonte juste assez pour le laisser voir */
+    const cache = py - (hauteur - sousPanneau() - 56);
+    if (cache > 0) allerA(cx, cy + cache / ech, ech, true); else demander();
+  }
+
+  /* Le panneau : ce que l'on y écrit, et s'il se referme (au repos, il ne
+   * porte qu'une ligne de mode d'emploi). */
+  function panneau(remplir, fermable) {
+    const zone = document.getElementById('carte-ici');
+    const cadre = document.getElementById('carte-panneau');
+    zone.textContent = '';
+    remplir(zone);
+    document.getElementById('carte-fermer').hidden = !fermable;
+    cadre.classList.toggle('repos', !fermable);
+    cadre.scrollTop = 0;
   }
 
   function ici(appellations, denoms) {
-    const zone = document.getElementById('carte-ici');
-    zone.textContent = '';
     if (appellations === null) {
-      zone.appendChild(element('p', 'discret', 'Touchez une région pour vous en approcher, puis la carte pour savoir quelles appellations se trouvent à cet endroit.'));
+      panneau((zone) => {
+        zone.appendChild(element('p', 'discret', 'Touchez une région pour vous en approcher, puis la carte pour savoir quelles appellations se trouvent à cet endroit.'));
+      }, false);
       return;
     }
     if (!appellations.length) {
-      zone.appendChild(element('p', 'discret', 'Pas de vigne d’appellation à cet endroit.'));
+      panneau((zone) => { zone.appendChild(element('p', 'discret', 'Pas de vigne d’appellation à cet endroit.')); }, true);
       return;
     }
-    zone.appendChild(Rendu.titre('Ici, on peut produire'));
-    if (denoms && denoms.length) {
-      const p = element('p', 'ici-denoms');
-      p.textContent = denoms.map((d) => (d.pc ? d.mere.fiche.nom + ' premier cru' : d.nom)).join(' · ');
-      zone.appendChild(p);
-    }
-    const groupe = element('div', 'groupe');
-    for (const a of appellations) {
-      const marque = a.com ? 'communes' : (a.ha >= 100 ? Math.round(a.ha).toLocaleString('fr-FR') + ' ha délimités' : a.ha + ' ha délimités');
-      groupe.appendChild(Rendu.ligne('a', a.fiche, { apercu: false, marque, sous: Rendu.NIVEAUX[a.fiche.niv] || '' }));
-    }
-    zone.appendChild(groupe);
+    panneau((zone) => {
+      zone.appendChild(Rendu.titre('Ici, on peut produire'));
+      if (denoms && denoms.length) {
+        const p = element('p', 'ici-denoms');
+        p.textContent = denoms.map((d) => (d.pc ? d.mere.fiche.nom + ' premier cru' : d.nom)).join(' · ');
+        zone.appendChild(p);
+      }
+      const groupe = element('div', 'groupe');
+      for (const a of appellations) {
+        let marque;
+        if (a.com) marque = 'communes';
+        else if (a.ha !== undefined) marque = (a.ha >= 100 ? Math.round(a.ha).toLocaleString('fr-FR') : a.ha) + ' ha délimités';
+        groupe.appendChild(Rendu.ligne('a', a.fiche, { apercu: false, marque, sous: Rendu.NIVEAUX[a.fiche.niv] || '' }));
+      }
+      zone.appendChild(groupe);
+    }, true);
+  }
+
+  /* Comment lire la carte. */
+  function legende() {
+    panneau((zone) => {
+      zone.appendChild(Rendu.titre('Lire la carte'));
+      const liste = element('ul', 'liste-guide legende-carte');
+      for (const ligne of [
+        'De loin, une teinte par région viticole : on la touche pour s’en approcher.',
+        'De près, une nuance par appellation. Les plus vastes (les régionales) ne sont qu’un voile clair sous les autres.',
+        'Un contour vif à l’intérieur d’une appellation : ses premiers crus. Un pointillé : une dénomination, un nom de lieu que l’étiquette peut ajouter.',
+        'Une aire plus pâle, marquée « communes » : son parcellaire n’est pas publié, elle suit les limites des communes.',
+        'Les surfaces sont celles de l’aire délimitée, où l’appellation peut être produite, non celles des vignes plantées.',
+      ]) liste.appendChild(element('li', null, ligne));
+      zone.appendChild(liste);
+      zone.appendChild(element('p', 'discret petit', 'Deux doigts pour zoomer, deux touchers rapprochés aussi. Les sources de la carte sont détaillées dans les Réglages.'));
+    }, true);
   }
 
   function marquerRegion(id) {
-    for (const b of document.querySelectorAll('#carte-regions .filtre')) b.classList.toggle('actif', b.getAttribute('data-region') === id);
+    let actif = null;
+    for (const b of document.querySelectorAll('#carte-regions .filtre')) {
+      const oui = b.getAttribute('data-region') === id;
+      b.classList.toggle('actif', oui);
+      b.setAttribute('aria-pressed', oui ? 'true' : 'false');
+      if (oui) actif = b;
+    }
+    /* la région choisie reste sous les yeux, au milieu de la rangée */
+    if (actif) actif.scrollIntoView({ inline: 'center', block: 'nearest' });
   }
 
   function montrerRegion(id, anime) {
@@ -564,14 +619,13 @@
     chargerRegion(id);
     marquerRegion(id);
     mesurer();
-    cadrer(r.bm, anime !== false, 11);
-    const zone = document.getElementById('carte-ici');
-    zone.textContent = '';
     const fiche = Guide.get('r', id);
-    if (fiche) {
+    panneau((zone) => {
+      if (!fiche) return;
       zone.appendChild(Rendu.ligne('r', fiche, { sous: Outils.pluriel(Guide.appsDeRegion(id).length, 'appellation', 'appellations') }));
       zone.appendChild(element('p', 'discret petit', 'Touchez la carte pour savoir quelles appellations se trouvent à cet endroit.'));
-    }
+    }, true);
+    cadrer(r.bm, anime !== false, 11);
   }
 
   function montrerAppellation(id) {
@@ -582,6 +636,9 @@
     selection = { t: 'a', id };
     marquerRegion(resume.r);
     mesurer();
+    /* le panneau d'abord, pour cadrer dans ce qu'il laisse voir */
+    const fiche = Guide.get('a', id);
+    if (fiche) ici([{ fiche }], []);
     const bm = boite(resume.b);
     const marge = Math.max(bm[2] - bm[0], bm[3] - bm[1]) * 0.35;
     cadrer([bm[0] - marge, bm[1] - marge, bm[2] + marge, bm[3] + marge], true, 13.6);
@@ -594,8 +651,20 @@
 
   /* ————— branchements ————— */
 
+  /* La carte prend toute la hauteur libre, de la rangée des régions jusqu'aux
+   * onglets (ou jusqu'au bas de la fenêtre quand ils sont sur le côté) : la
+   * page n'a alors plus rien à faire défiler. */
+  function ajuster() {
+    const cadre = document.getElementById('carte-cadre');
+    /* la page réserve sous elle la place des onglets : on s'arrête là */
+    const bas = racine.innerHeight - (parseFloat(getComputedStyle(document.body).paddingBottom) || 0);
+    const haut = cadre.getBoundingClientRect().top + racine.scrollY;
+    cadre.style.height = Math.max(280, Math.round(bas - haut)) + 'px';
+  }
+
   function mesurer() {
     const cadre = document.getElementById('carte-cadre');
+    if (App.vue === 'carte') ajuster();
     const l = cadre.clientWidth;
     const h = cadre.clientHeight;
     if (!l || !h) return false;
@@ -709,6 +778,8 @@
     document.getElementById('carte-plus').addEventListener('click', () => zoomer(1.8));
     document.getElementById('carte-moins').addEventListener('click', () => zoomer(1 / 1.8));
     document.getElementById('carte-france').addEventListener('click', () => france(true));
+    document.getElementById('carte-legende').addEventListener('click', legende);
+    document.getElementById('carte-fermer').addEventListener('click', () => { selection = null; ici(null); demander(); });
     if (racine.ResizeObserver) new ResizeObserver(() => { if (App.vue === 'carte' && mesurer()) demander(); }).observe(document.getElementById('carte-cadre'));
     racine.addEventListener('resize', () => { if (App.vue === 'carte' && mesurer()) demander(); });
     document.addEventListener('reglages-changes', () => { lireCouleurs(); demander(); });

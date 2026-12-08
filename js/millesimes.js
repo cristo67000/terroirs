@@ -12,6 +12,7 @@
   const ETATS = { garder: 'À garder', boire: 'À boire', apogee: 'À son apogée', passe: 'À boire sans attendre' };
   let sens = 'zone';
   let zoneId = null;
+  let anneeVisee = null;
 
   function note(n) {
     const z = element('span', 'note');
@@ -24,12 +25,22 @@
   function dessinerZone(zone) {
     const G = Guide.donnees;
     if (!zoneId || !G.millesimes.some((z) => z.id === zoneId)) zoneId = G.millesimes.length ? G.millesimes[0].id : null;
-    const filtres = element('div', 'filtres');
-    Rendu.filtres(filtres, G.millesimes.map((z) => [z.id, z.nom]), zoneId, (v) => { zoneId = v; dessiner(); });
-    zone.appendChild(filtres);
     const z = G.millesimes.find((x) => x.id === zoneId);
     if (!z) { zone.appendChild(element('p', 'discret', 'Les millésimes ne sont pas encore renseignés.')); return; }
-    requestAnimationFrame(() => { const actif = filtres.querySelector('.actif'); if (actif) actif.scrollIntoView({ inline: 'center', block: 'nearest' }); });
+    /* dix-huit vignobles aux noms longs : une liste déroulante, que le
+     * téléphone ouvre en plein écran, plutôt qu'une rangée à faire défiler */
+    const choix = element('label', 'champ choix-vignoble');
+    choix.appendChild(element('span', 'champ-nom', 'Vignoble'));
+    const menu = element('select');
+    for (const x of G.millesimes) {
+      const o = element('option', null, x.nom);
+      o.value = x.id;
+      o.selected = x.id === zoneId;
+      menu.appendChild(o);
+    }
+    menu.addEventListener('change', () => { zoneId = menu.value; anneeVisee = null; dessiner(); });
+    choix.appendChild(menu);
+    zone.appendChild(choix);
 
     const entete = element('div', 'definition');
     entete.appendChild(element('p', 'definition-texte')).appendChild(Rendu.fragment(z.porte));
@@ -39,7 +50,7 @@
 
     const liste = element('div', 'annees');
     for (const [an, n, etat, commentaire] of z.annees) {
-      const ligne = element('div', 'annee n' + n);
+      const ligne = element('div', 'annee n' + n + (an === anneeVisee ? ' vise' : ''));
       ligne.id = 'an-' + an;
       const tete = element('div', 'annee-tete');
       tete.appendChild(element('span', 'annee-chiffre', String(an)));
@@ -82,7 +93,7 @@
     for (const z of G.millesimes) {
       const tr = element('tr');
       const th = element('th', 'ligne-zone');
-      th.appendChild(bouton('lien-zone', z.nom, () => { zoneId = z.id; sens = 'zone'; dessiner(); racine.scrollTo(0, 0); }));
+      th.appendChild(bouton('lien-zone', z.nom, () => { zoneId = z.id; sens = 'zone'; anneeVisee = null; dessiner(); racine.scrollTo(0, 0); }));
       tr.appendChild(th);
       const parAn = new Map(z.annees.map((a) => [a[0], a]));
       for (const an of annees) {
@@ -90,8 +101,8 @@
         const td = element('td', 'case n' + (a ? a[1] : 0));
         if (a) {
           const b = bouton('case-bouton', a[1] ? String(a[1]) : '?', () => {
-            zoneId = z.id; sens = 'zone'; dessiner();
-            requestAnimationFrame(() => { const e = document.getElementById('an-' + an); if (e) { e.scrollIntoView({ block: 'center' }); e.classList.add('vise'); } });
+            zoneId = z.id; sens = 'zone'; anneeVisee = an; dessiner();
+            viser();
           });
           b.setAttribute('aria-label', z.nom + ' ' + an + ' : ' + (a[1] ? a[1] + ' sur 5' : 'pas encore noté'));
           td.appendChild(b);
@@ -108,17 +119,27 @@
 
   function dessiner() {
     Rendu.segments(document.getElementById('millesimes-sens'), [['zone', 'Par vignoble'], ['tableau', 'Tableau']], sens,
-      (v) => { sens = v; dessiner(); });
+      (v) => { sens = v; anneeVisee = null; dessiner(); });
     const zone = document.getElementById('millesimes-contenu');
     zone.textContent = '';
     if (sens === 'zone') dessinerZone(zone); else dessinerTableau(zone);
     zone.appendChild(element('p', 'discret petit avis-millesimes', 'Une note de millésime résume une région entière : elle dit la tendance de l’année, pas la valeur de chaque bouteille. Un bon vigneron réussit les petites années ; l’état indiqué vaut pour les bons vins de la zone, fin 2026.'));
   }
 
+  /* Amène l'année visée au milieu de l'écran, une fois la liste en place. */
+  function viser() {
+    requestAnimationFrame(() => {
+      const e = anneeVisee && document.getElementById('an-' + anneeVisee);
+      if (e) e.scrollIntoView({ block: 'center' });
+    });
+  }
+
   racine.Millesimes = {
     brancher() { /* rien */ },
     montrer: dessiner,
-    montrerZone(id) { zoneId = id; sens = 'zone'; App.aller('millesimes'); },
+    montrerZone(id) { zoneId = id; sens = 'zone'; anneeVisee = null; App.aller('millesimes'); },
+    /* Depuis la recherche (« chablis 2019 ») : le vignoble, à l'année dite. */
+    montrerAnnee(id, an) { zoneId = id; sens = 'zone'; anneeVisee = an; App.aller('millesimes'); viser(); },
   };
 
 })(window);

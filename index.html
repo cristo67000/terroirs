@@ -10,7 +10,7 @@
   <meta name="description" content="Les vins et les cépages de France, hors ligne : toutes les appellations région par région, une centaine de cépages, une carte détaillée des vignobles dessinée d'après les délimitations de l'INAO, les accords mets-vins dans les deux sens et les millésimes depuis 1990. Sans compte, sans publicité.">
   <meta name="theme-color" content="#5c142a">
   <!-- La version de la coquille, la même que dans sw.js. -->
-  <meta name="application-version" content="v1.1.4">
+  <meta name="application-version" content="v1.2.0">
   <title>Terroirs — vins et cépages de France</title>
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -51,6 +51,9 @@
   </div>
 
   <header id="barre">
+    <button id="b-retour" type="button" class="bouton-rond" aria-label="Retour" title="Retour">
+      <svg class="icone" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M14.5 5.5 8 12l6.5 6.5"/></svg>
+    </button>
     <h1>
       <svg class="marque-dessin" viewBox="0 0 48 48" aria-hidden="true" focusable="false">
         <path class="marque-feuille" d="M24 6c-1 4 1 7 5 8"/>
@@ -62,6 +65,9 @@
     </h1>
     <p class="sous-titre">vins et cépages de France</p>
     <span class="espace"></span>
+    <button id="b-chercher" type="button" class="bouton-rond" aria-label="Chercher dans tout le guide" title="Chercher">
+      <svg class="icone" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="10.5" cy="10.5" r="6"/><path d="m15 15 5 5"/></svg>
+    </button>
     <button id="b-guide" type="button" class="bouton-rond" data-vue="guide" aria-label="Le guide du vin" title="Le guide du vin">
       <svg class="icone" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 6.5c-2-1.4-4.6-1.9-8-1.5v13c3.4-.4 6 .1 8 1.5 2-1.4 4.6-1.9 8-1.5V5c-3.4-.4-6 .1-8 1.5z"/><path d="M12 6.5v13"/></svg>
     </button>
@@ -88,8 +94,17 @@
     <section id="vue-cepages" class="vue" hidden>
       <h2>Les cépages</h2>
       <p class="discret intro-vue">Les variétés de vigne qui font les vins de France : leur caractère, leurs arômes, les appellations où elles s’expriment.</p>
-      <div id="cepages-filtres" class="filtres" role="group" aria-label="Filtrer par couleur de baie"></div>
-      <div id="cepages-liste"></div>
+      <div class="barre-collante">
+        <div class="champ-filtre">
+          <input id="cepages-q" type="search" autocomplete="off" autocapitalize="off" autocorrect="off"
+                 spellcheck="false" enterkeyhint="search" placeholder="Un cépage : chenin, rolle, auxerrois…" aria-label="Chercher un cépage">
+        </div>
+        <div id="cepages-filtres" class="filtres" role="group" aria-label="Filtrer par couleur de baie"></div>
+      </div>
+      <div class="avec-index">
+        <div id="cepages-liste"></div>
+        <nav id="cepages-index" class="index-lettres" aria-label="Aller à une initiale"></nav>
+      </div>
     </section>
 
     <!-- ————— Carte ————— -->
@@ -103,11 +118,18 @@
           <button id="carte-france" type="button" class="bouton-carte" aria-label="Toute la France" title="Toute la France">
             <svg class="icone" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M8 3.5 13 5l3-1 1.5 2.5 3 1.5-1.5 4 1 2.5-2.5 1 .5 3.5-4-.5-2 2-3.5-1.5-.5-3L5 13l1-3.5-2.5-2L7 6.5z"/></svg>
           </button>
+          <button id="carte-legende" type="button" class="bouton-carte" aria-label="Lire la carte : la légende" title="Légende">
+            <svg class="icone" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5M12 7.6v.2"/></svg>
+          </button>
         </div>
         <p id="carte-attente" class="carte-attente" hidden>Tracé en cours…</p>
+        <p class="carte-credit">INAO · Etalab · Natural Earth</p>
+        <!-- Ce que l'on vient de toucher s'affiche ici, par-dessus le bas de la carte. -->
+        <div id="carte-panneau" class="carte-panneau repos">
+          <button id="carte-fermer" type="button" class="bouton-rond panneau-fermer" aria-label="Refermer" hidden>✕</button>
+          <div id="carte-ici" aria-live="polite"></div>
+        </div>
       </div>
-      <div id="carte-ici"></div>
-      <p class="discret petit carte-sources">Vignes : délimitation parcellaire des AOC viticoles, INAO (Licence Ouverte) ; les aires marquées « communes » suivent les limites communales. Contours administratifs : Etalab. Fleuves et pays voisins : Natural Earth.</p>
     </section>
 
     <!-- ————— Accords ————— -->

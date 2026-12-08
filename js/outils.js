@@ -223,6 +223,16 @@
     try { racine.history.go(-n); } catch (erreur) { racine.reculsAttendus -= 1; }
   }
 
+  /* Après un filtre : si l'on avait défilé plus bas que le début de la liste,
+   * on y remonte, pour ne pas rester au milieu d'une liste raccourcie. La
+   * barre collante qui la précède reste visible : on s'arrête juste dessous. */
+  function remonter(liste) {
+    if (!liste) return;
+    const barre = liste.parentNode.querySelector('.barre-collante') || (liste.parentNode.parentNode && liste.parentNode.parentNode.querySelector('.barre-collante'));
+    const haut = liste.getBoundingClientRect().top - (barre ? barre.offsetHeight : 0);
+    if (haut < 0) racine.scrollBy(0, haut);
+  }
+
   /* « 1 article », « 519 articles » (et « 0 article », à la française). */
   function pluriel(n, un, plusieurs) {
     return n.toLocaleString('fr-FR') + ' ' + (n > 1 ? plusieurs : un);
@@ -230,7 +240,7 @@
 
   racine.Outils = {
     element, bouton, svg, normaliser, plages, surligner, distance, humain, dateLisible, melanger,
-    identifiant, jourCourant, annoncer, copier, reculer, saisieEnCours, pluriel,
+    identifiant, jourCourant, annoncer, copier, reculer, remonter, saisieEnCours, pluriel,
   };
 
 })(window);

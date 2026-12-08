@@ -25,17 +25,25 @@
     champ.autocomplete = 'off';
     champ.value = requete;
     bloc.appendChild(champ);
-    zone.appendChild(bloc);
-
+    /* le champ et les familles restent en haut pendant que la liste défile */
+    const barre = element('div', 'barre-collante');
+    barre.appendChild(bloc);
     const filtres = element('div', 'filtres');
-    zone.appendChild(filtres);
+    barre.appendChild(filtres);
+    zone.appendChild(barre);
     const liste = element('div');
     zone.appendChild(liste);
 
     const lister = () => {
       const q = normaliser(requete);
       Rendu.filtres(filtres, [['toutes', 'Tout']].concat(G.familles.filter((f) => G.plats.some((p) => p.fam === f[0])).map((f) => [f[0], f[1]])),
-        famille, (v) => { famille = v; lister(); });
+        famille, (v) => {
+          famille = v;
+          lister();
+          Outils.remonter(liste);
+          const actif = filtres.querySelector('.actif');
+          if (actif) actif.scrollIntoView({ inline: 'center', block: 'nearest' });
+        });
       liste.textContent = '';
       const dans = G.plats.filter((p) => (q ? normaliser(p.nom).includes(q) : (famille === 'toutes' || p.fam === famille)));
       if (!dans.length) {
@@ -55,7 +63,8 @@
         liste.appendChild(groupe);
       }
     };
-    champ.addEventListener('input', () => { requete = champ.value.trim(); lister(); });
+    champ.addEventListener('input', () => { requete = champ.value.trim(); lister(); Outils.remonter(liste); });
+    champ.addEventListener('keydown', (e) => { if (e.key === 'Enter') champ.blur(); });
     lister();
   }
 
