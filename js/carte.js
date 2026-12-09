@@ -10,6 +10,15 @@
  * précise à la plus générale. La carte occupe toute la hauteur de l'écran ;
  * ses cadrages tiennent compte de la place que prend le panneau.
  *
+ * Deux niveaux de détail : le tracé léger d'une région (`<région>.json`), que
+ * l'on voit de loin, et son tracé fin (`<région>-fin.json`, à quelques mètres
+ * près, avec les noms des communes viticoles), chargé quand on s'approche et
+ * qui le remplace alors, au dessin comme au toucher.
+ *
+ * L'eau : les surfaces (estuaires, fleuves larges, grands lacs) sont peintes
+ * à toutes les échelles par-dessus la terre ; les cours d'eau sont ceux de la
+ * vue d'ensemble, puis, de près, le réseau détaillé de la région.
+ *
  * Tout est en coordonnées « monde » (projection de Mercator, 0 à K) ; les
  * tracés sont des Path2D construits une fois, que le canevas transforme à
  * chaque image : déplacer ou zoomer ne recalcule rien.
@@ -20,8 +29,10 @@
   const K = 1e6;
   const Z_APPELLATIONS = 6.7;    // en deçà : les régions ; au-delà : les appellations
   const Z_DENOMINATIONS = 9.6;
+  const Z_FIN = 10.6;            // au-delà : le tracé fin, s'il est arrivé
+  const Z_COMMUNES = 11.8;       // au-delà : les noms des communes viticoles
   const Z_MIN = 4.2;
-  const Z_MAX = 14.6;
+  const Z_MAX = 15.8;
 
   const TEINTES = {
     alsace: 95, beaujolais: 318, bordeaux: 345, bourgogne: 12, champagne: 46, corse: 222, jura: 62,
@@ -47,6 +58,7 @@
   let animation = null;
   let couleurs = {};
   let sombre = false;
+  let dureeDessin = 0;            // la dernière image, en millisecondes (pour les épreuves)
 
   /* ————— projection ————— */
 
@@ -117,6 +129,9 @@
     fond.voisine = new Path2D();
     for (const v of fond.voisins) fond.voisine.addPath(tracer(v.g, 10000));
     fond.lac = tracer(fond.lacs, 10000);
+    /* les estuaires, les fleuves larges, les grands lacs : les contours
+     * administratifs les englobent, il faut les repeindre en eau */
+    fond.eau = tracer(fond.eaux || [], 100000);
     for (const f of fond.fleuves) Object.assign(f, tracerLignes(f.l, 10000));
     for (const id of Object.keys(fond.regions)) {
       const r = fond.regions[id];
@@ -157,6 +172,7 @@
         delete d.g;
       }
       r.appellations = donnees.appellations.filter((a) => a.chemin && a.fiche);
+      r.toutesDenominations = donnees.denominations;   // dans l'ordre du fichier : le tracé fin les apparie par rang
       r.denominations = donnees.denominations.filter((d) => d.mere);
       r.parId = parId;
       r.etat = 'pret';
@@ -164,9 +180,39 @@
     return r.promesse;
   }
 
+  /* Le tracé fin d'une région déjà chargée : demandé la première fois qu'on la
+   * regarde de près. Tant qu'il n'est pas là (ou s'il manque), le tracé léger
+   * continue de servir. */
+  function chargerFin(id) {
+    const r = regions.get(id);
+    if (!r || r.etat !== 'pret' || r.fin) return;
+    r.fin = 'attente';
+    majAttente();
+    fetch('data/carte/' + id + '-fin.json').then((rep) => {
+      if (!rep.ok) throw new Error(String(rep.status));
+      return rep.json();
+    }).then((donnees) => {
+      for (const aid of Object.keys(donnees.appellations)) {
+        const a = r.parId.get(aid);
+        if (a) a.fin = tracer(donnees.appellations[aid], 100000);
+      }
+      for (const a of r.parId.values()) {
+        if (a.meme && r.parId.get(a.meme)) a.fin = r.parId.get(a.meme).fin;
+      }
+      donnees.denominations.forEach((g, i) => {
+        const d = r.toutesDenominations[i];
+        if (d && d.chemin) d.fin = tracer(g, 100000);
+      });
+      r.communes = (donnees.communes || []).map((c) => [c[0], mx(c[1]), my(c[2])]);
+      r.cours = donnees.cours || [];
+      for (const c of r.cours) { Object.assign(c, tracerLignes(c.l, 100000)); delete c.l; }
+      r.fin = 'pret';
+    }).catch(() => { r.fin = 'echec'; }).then(() => { majAttente(); demander(); });
+  }
+
   function majAttente() {
     const attente = document.getElementById('carte-attente');
-    if (attente) attente.hidden = !Array.from(regions.values()).some((r) => r.etat === 'attente');
+    if (attente) attente.hidden = !Array.from(regions.values()).some((r) => r.etat === 'attente' || r.fin === 'attente');
   }
 
   /* Une teinte par appellation : celle de sa région, un peu décalée pour que
@@ -199,7 +245,7 @@
 
   function demander() {
     if (image || !pret) return;
-    image = requestAnimationFrame(() => { image = 0; dessiner(); });
+    image = requestAnimationFrame(() => { image = 0; const t0 = performance.now(); dessiner(); dureeDessin = performance.now() - t0; });
   }
 
   function visibles() {
@@ -209,7 +255,9 @@
       if (!croise(fond.regions[id].bm, v)) continue;
       const r = regions.get(id);
       if (!r) { chargerRegion(id); continue; }
-      if (r.etat === 'pret') sortie.push(r);
+      if (r.etat !== 'pret') continue;
+      sortie.push(r);
+      if (!r.fin && zoom() >= Z_FIN) chargerFin(id);
     }
     return sortie;
   }
@@ -235,20 +283,33 @@
     ctx.lineWidth = trait(z < 6 ? 0.5 : 0.8);
     ctx.stroke(fond.terre);
 
-    ctx.strokeStyle = couleurs.eau;
-    for (const f of fond.fleuves) {
-      if (f.rang > 9 && z < 5.6) continue;
-      if (z > 10.8) break;   // tracé trop sommaire pour être montré de si près
-      ctx.lineWidth = trait((f.rang <= 6 ? 1.6 : (f.rang <= 9 ? 1.2 : 0.8)) * (z > 8 ? 1.6 : 1));
-      ctx.stroke(f.chemin);
-    }
-    ctx.fillStyle = couleurs.mer;
-    ctx.fill(fond.lac, 'evenodd');
-
     const detail = z >= Z_APPELLATIONS;
+    /* de près, le tracé fin quand il est arrivé ; sinon le léger */
+    const pres = z >= Z_FIN;
+    const forme = (o) => (pres && o.fin) || o.chemin;
     const etiquettes = [];
     const dansVue = detail ? visibles() : [];
     const pretes = new Set(dansVue.map((r) => r));
+
+    // les cours d'eau : ceux de la région, de près, s'ils sont arrivés ; les surfaces en eau
+    // viennent plus bas, par-dessus les vignes
+    const coursFins = pres ? dansVue.filter((r) => r.cours) : [];
+    ctx.strokeStyle = couleurs.eau;
+    if (coursFins.length) {
+      for (const r of coursFins) {
+        for (const c of r.cours) {
+          if (c.c > 3 && z < 12) continue;
+          ctx.lineWidth = trait(c.c === 1 ? 2.6 : (c.c === 2 ? 1.9 : (c.c === 3 ? 1.4 : 1)));
+          ctx.stroke(c.chemin);
+        }
+      }
+    } else {
+      for (const f of fond.fleuves) {
+        if (f.rang > 9 && z < 5.6) continue;
+        ctx.lineWidth = trait((f.rang <= 6 ? 1.6 : (f.rang <= 9 ? 1.2 : 0.8)) * (z > 8 ? 1.6 : 1));
+        ctx.stroke(f.chemin);
+      }
+    }
 
     // les emprises : seules, de loin ; en attendant le détail, de près
     for (const id of Object.keys(fond.regions)) {
@@ -270,11 +331,11 @@
         for (const a of r.appellations) {
           if (a.jumelle || !croise(a.bm, v)) continue;
           ctx.fillStyle = hsl(a.couleur, a.nappe ? 0.15 : (a.com ? 0.28 : 0.5));
-          ctx.fill(a.chemin, 'evenodd');
+          ctx.fill(forme(a), 'evenodd');
           if (!a.nappe || (z > 8.5 && z < 10.5)) {
             ctx.strokeStyle = hsl(a.couleur, a.nappe ? 0.35 : 0.85);
             ctx.lineWidth = trait(0.7);
-            ctx.stroke(a.chemin);
+            ctx.stroke(forme(a));
           }
         }
         if (z >= Z_DENOMINATIONS) {
@@ -282,19 +343,19 @@
             if (!croise(d.bm, v)) continue;
             if (d.pc) {
               ctx.fillStyle = hsl(d.mere.couleur, 0.45);
-              ctx.fill(d.chemin, 'evenodd');
+              ctx.fill(forme(d), 'evenodd');
               ctx.strokeStyle = hsl(d.mere.couleur, 1);
               ctx.lineWidth = trait(1);
-              ctx.stroke(d.chemin);
+              ctx.stroke(forme(d));
             } else if (d.mere.nappe && d.ha > 3000) {
               // les grandes dénominations régionales (Hautes Côtes…) : un voile, sans contour
               ctx.fillStyle = hsl(d.mere.couleur, 0.1);
-              ctx.fill(d.chemin, 'evenodd');
+              ctx.fill(forme(d), 'evenodd');
             } else {
               ctx.setLineDash([trait(4), trait(3)]);
               ctx.strokeStyle = sombre ? 'rgba(255,255,255,.75)' : 'rgba(40,20,25,.7)';
               ctx.lineWidth = trait(1);
-              ctx.stroke(d.chemin);
+              ctx.stroke(forme(d));
               ctx.setLineDash([]);
             }
           }
@@ -302,15 +363,23 @@
       }
     }
 
+    /* Les surfaces en eau, par-dessus les vignes : un fleuve large se voit par
+     * ses rives et non par son axe, et une aire dessinée d'après les communes
+     * (Blaye, dont les communes vont jusqu'au milieu de la Gironde) ne déborde
+     * plus sur l'estuaire. */
+    ctx.fillStyle = couleurs.mer;
+    ctx.fill(fond.eau, 'evenodd');
+    ctx.fill(fond.lac, 'evenodd');
+
     // la sélection, par-dessus tout
     const choisie = selection && selection.t === 'a' ? appellationChargee(selection.id) : null;
     if (choisie && choisie.chemin) {
       ctx.strokeStyle = couleurs.halo;
       ctx.lineWidth = trait(5);
-      ctx.stroke(choisie.chemin);
+      ctx.stroke(forme(choisie));
       ctx.strokeStyle = couleurs.accent;
       ctx.lineWidth = trait(2.4);
-      ctx.stroke(choisie.chemin);
+      ctx.stroke(forme(choisie));
     }
 
     /* ——— les noms, en pixels d'écran ——— */
@@ -369,6 +438,18 @@
       ctx.fillText(ville[0], x + 6, y + 4);
     }
 
+    // de près, les communes viticoles : les plus plantées d'abord, là où il reste de la place
+    if (z >= Z_COMMUNES) {
+      for (const r of dansVue) {
+        for (const c of r.communes || []) {
+          const x = X(c[1]);
+          const y = Y(c[2]);
+          if (x < -20 || x > largeur + 20 || y < -20 || y > hauteur + 20) continue;
+          ecrire(c[0], x, y + 4, '500 11.5px ' + couleurs.sans, couleurs.bourg, { h: 12 });
+        }
+      }
+    }
+
     if (!detail) {
       for (const id of Object.keys(fond.regions)) {
         const r = fond.regions[id];
@@ -406,19 +487,35 @@
       }
     }
 
-    // les fleuves : leur nom, près du centre de l'écran
-    for (const f of fond.fleuves) {
-      if (!f.nom || z > 10.8 || (f.rang > 9 && z < 7.5) || (f.rang > 6 && z < 5.5)) continue;
+    // les cours d'eau : leur nom, une fois chacun, près du centre de l'écran
+    const nommes = new Set();
+    const nommer = (nom, points) => {
+      /* « Le Rhône » en France, « Rhône » en Suisse : le même fleuve, un seul nom à l'écran */
+      const cle = String(nom || '').replace(/^(La |Le |Les |L')/, '').toLowerCase();
+      if (!cle || nommes.has(cle)) return;
       let mieux = null;
       let dMieux = Infinity;
-      for (let i = 0; i < f.points.length; i += 2) {
-        const x = X(f.points[i]);
-        const y = Y(f.points[i + 1]);
+      for (let i = 0; i < points.length; i += 2) {
+        const x = X(points[i]);
+        const y = Y(points[i + 1]);
         if (x < 40 || x > largeur - 40 || y < 30 || y > hauteur - 30) continue;
         const d = (x - largeur / 2) * (x - largeur / 2) + (y - hauteur / 2) * (y - hauteur / 2);
         if (d < dMieux) { dMieux = d; mieux = [x, y]; }
       }
-      if (mieux) ecrire(f.nom, mieux[0], mieux[1] - 4, 'italic 500 11.5px ' + couleurs.serif, couleurs.eauNom, { h: 12 });
+      if (mieux && ecrire(nom, mieux[0], mieux[1] - 4, 'italic 500 11.5px ' + couleurs.serif, couleurs.eauNom, { h: 12 })) nommes.add(cle);
+    };
+    if (coursFins.length) {
+      for (const r of coursFins) {
+        for (const c of r.cours) {
+          if (c.c > 3 && z < 13) continue;
+          nommer(c.nom, c.points);
+        }
+      }
+    } else {
+      for (const f of fond.fleuves) {
+        if ((f.rang > 9 && z < 7.5) || (f.rang > 6 && z < 5.5)) continue;
+        nommer(f.nom, f.points);
+      }
     }
   }
 
@@ -518,17 +615,29 @@
       return;
     }
 
+    /* dans l'eau, pas de vigne : les aires tracées d'après les communes y débordent */
+    if (dedans(fond.eau)) {
+      selection = null;
+      ici([], []);
+      demander();
+      return;
+    }
+
+    /* on répond d'après ce qui est dessiné : le tracé fin, de près */
+    const pres = zoom() >= Z_FIN;
+    const forme = (o) => (pres && o.fin) || o.chemin;
+    const m = 30 / K;   // les boîtes viennent du tracé léger : un rien de marge
     const trouvees = [];
     const denoms = [];
     for (const r of regions.values()) {
       if (r.etat !== 'pret') continue;
       for (const a of r.appellations) {
-        if (wx < a.bm[0] || wx > a.bm[2] || wy < a.bm[1] || wy > a.bm[3]) continue;
-        if (dedans(a.chemin)) trouvees.push(a);
+        if (wx < a.bm[0] - m || wx > a.bm[2] + m || wy < a.bm[1] - m || wy > a.bm[3] + m) continue;
+        if (dedans(forme(a))) trouvees.push(a);
       }
       for (const d of r.denominations) {
-        if (wx < d.bm[0] || wx > d.bm[2] || wy < d.bm[1] || wy > d.bm[3]) continue;
-        if (dedans(d.chemin)) denoms.push(d);
+        if (wx < d.bm[0] - m || wx > d.bm[2] + m || wy < d.bm[1] - m || wy > d.bm[3] + m) continue;
+        if (dedans(forme(d))) denoms.push(d);
       }
     }
     trouvees.sort((x, y) => x.ha - y.ha);
@@ -589,6 +698,7 @@
       for (const ligne of [
         'De loin, une teinte par région viticole : on la touche pour s’en approcher.',
         'De près, une nuance par appellation. Les plus vastes (les régionales) ne sont qu’un voile clair sous les autres.',
+        'En s’approchant encore, le tracé se précise : il suit alors la délimitation à quelques mètres près, et les communes viticoles prennent leur nom.',
         'Un contour vif à l’intérieur d’une appellation : ses premiers crus. Un pointillé : une dénomination, un nom de lieu que l’étiquette peut ajouter.',
         'Une aire plus pâle, marquée « communes » : son parcellaire n’est pas publié, elle suit les limites des communes.',
         'Les surfaces sont celles de l’aire délimitée, où l’appellation peut être produite, non celles des vignes plantées.',
@@ -798,7 +908,12 @@
     brancher() { /* la carte ne se charge qu'à sa première ouverture */ },
     montrer, montrerAppellation, montrerRegion,
     /* pour les épreuves */
-    get etat() { return { pret, zoom: pret && ech ? zoom() : 0, selection, regions: Array.from(regions.keys()) }; },
+    get etat() {
+      return {
+        pret, zoom: pret && ech ? zoom() : 0, selection, dessin: dureeDessin,
+        regions: Array.from(regions.keys()), fines: Array.from(regions.keys()).filter((id) => regions.get(id).fin === 'pret'),
+      };
+    },
   };
 
 })(window);

@@ -9,8 +9,11 @@ departements.geojson (Etalab, contours administratifs), communes-ao.csv (INAO,
 communes des aires d'appellation), Natural Earth 10 m (pays voisins, fleuves, lacs).
 
 Sorties (data/carte/) :
-  fond.json        terres, départements, fleuves, villes, emprise de chaque région
-  <région>.json    les appellations de la région et leurs dénominations
+  fond.json          terres, départements, fleuves, villes, emprise de chaque région
+  <région>.json      les appellations de la région et leurs dénominations, tracé
+                     léger : celui que l'on voit de loin
+  <région>-fin.json  les mêmes, tracé fin (quelques mètres près), que l'application
+                     ne charge qu'en s'approchant, et les noms des communes viticoles
 
 Les coordonnées sont des entiers (degrés × 100 000 pour les vignes, × 10 000
 pour le fond), chaque anneau codé en écarts successifs : [x0, y0, dx, dy, …].
@@ -61,6 +64,16 @@ def paliers(aire_ha):
     if aire_ha > 300: return 30, 20
     if aire_ha > 30: return 12, 8
     return 4, 3
+
+
+def paliers_fins(aire_ha):
+    """Les mêmes, pour le tracé fin : ce que l'on voit de près. À l'échelle la
+    plus grande de la carte, un pixel vaut un peu plus de deux mètres."""
+    if aire_ha > 30000: return 30, 20
+    if aire_ha > 3000: return 16, 10
+    if aire_ha > 300: return 8, 5
+    if aire_ha > 30: return 4, 3
+    return 2, 1.5
 
 
 def alleger(g, ferm=None, simp=None):
@@ -194,7 +207,7 @@ def tracer_appellations(par_code):
         else:
             g, aire = alleger(brut)
         regions.setdefault(reg, []).append({
-            'id': ident, 'nom': nom, 'geom': g, 'ha': aire, 'com': par_communes,
+            'id': ident, 'nom': nom, 'geom': g, 'brut': brut, 'ha': aire, 'com': par_communes,
             'cle': int(trace[1:]) if not par_communes else None,
         })
         print(reg, ident, round(aire), 'ha', flush=True)
@@ -205,9 +218,49 @@ def tracer_appellations(par_code):
     return regions, denoms
 
 
-def ecrire_regions(regions, denoms):
+def communes_viticoles(tout, index_communes, deja):
+    """Les communes où la région a des vignes d'appellation : [nom, lon, lat],
+    les plus viticoles d'abord (ce sont leurs noms que la carte écrit en
+    premier quand la place manque). `deja` : les villes que le fond nomme déjà."""
+    from shapely.strtree import STRtree
+    arbre, formes, noms = index_communes
+    morceaux = polygones(propre(tout.simplify(60)))
+    vignes = STRtree(morceaux)
+    sortie = []
+    for i in arbre.query(box(*tout.bounds)):
+        if noms[i] in deja:
+            continue
+        g = formes[i]
+        part = 0.0
+        for j in vignes.query(g, predicate='intersects'):
+            try:
+                part += g.intersection(morceaux[j]).area / 1e4
+            except Exception:
+                pass
+        if part < 5:
+            continue
+        c = g.centroid if g.contains(g.centroid) else g.representative_point()
+        lon, lat = vers_wgs(c.x, c.y)
+        sortie.append((part, [noms[i], round(lon, 4), round(lat, 4)]))
+    sortie.sort(key=lambda x: -x[0])
+    return [x[1] for x in sortie]
+
+
+def indexer_communes(par_code):
+    """Les communes en Lambert-93, et l'arbre qui les retrouve."""
+    from shapely.strtree import STRtree
+    formes, noms = [], []
+    for f in par_code.values():
+        g = transform(vers_l93, propre(shape(f['geometry'])))
+        formes.append(g)
+        noms.append(f['properties']['nom'])
+    return STRtree(formes), formes, noms
+
+
+def ecrire_regions(regions, denoms, index_communes):
     emprises = {}
     resume = {}
+    deja = {v.rsplit('/', 1)[0] for liste in VILLES.values() for v in liste}
     for reg, liste in regions.items():
         liste.sort(key=lambda a: -a['ha'])
         # aires identiques : la plus petite fiche renvoie au tracé de la première
@@ -226,6 +279,7 @@ def ecrire_regions(regions, denoms):
         emprises[reg] = emprise
         aire_region = tout.area / 1e4
         sortie = {'region': reg, 'appellations': [], 'denominations': []}
+        fin = {'region': reg, 'appellations': {}, 'denominations': [], 'communes': communes_viticoles(tout, index_communes, deja)}
         for a in liste:
             pt = transform(vers_wgs, point_etiquette(a['geom']))
             fiche = {
@@ -240,12 +294,20 @@ def ecrire_regions(regions, denoms):
                 fiche['meme'] = a['meme']
             else:
                 fiche['g'] = coder_polygones(a['geom'])
+                if a['com']:
+                    g_fin, _ = alleger(a['brut'], ferm=10, simp=15)
+                else:
+                    g_fin, _ = alleger(a['brut'], *paliers_fins(a['ha']))
+                fin['appellations'][a['id']] = coder_polygones(g_fin)
             sortie['appellations'].append(fiche)
             resume[a['id']] = {'r': reg, 'ha': fiche['ha'], 'b': fiche['b'], 'c': fiche['c']}
             for sorte, geoms in (denoms.get(a['cle'], {}) if a['cle'] else {}).items():
-                g, aire = alleger(propre(unary_union(geoms)))
+                reunion = propre(unary_union(geoms))
+                g, aire = alleger(reunion)
                 if g.is_empty:
                     continue
+                # même rang que dans le fichier léger : l'application les apparie ainsi
+                fin['denominations'].append(coder_polygones(alleger(reunion, *paliers_fins(aire))[0]))
                 pt = transform(vers_wgs, point_etiquette(g))
                 sortie['denominations'].append({
                     'de': a['id'], 'pc': 1 if sorte == 'pc' else 0,
@@ -255,8 +317,11 @@ def ecrire_regions(regions, denoms):
                 })
         chemin = os.path.join(SORTIE, reg + '.json')
         json.dump(sortie, open(chemin, 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
+        chemin_fin = os.path.join(SORTIE, reg + '-fin.json')
+        json.dump(fin, open(chemin_fin, 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
         print('→', reg, len(sortie['appellations']), 'appellations,', len(sortie['denominations']), 'dénominations,',
-              round(os.path.getsize(chemin) / 1024), 'Ko')
+              round(os.path.getsize(chemin) / 1024), 'Ko ; tracé fin', round(os.path.getsize(chemin_fin) / 1024), 'Ko,',
+              len(fin['communes']), 'communes', flush=True)
     return emprises, resume
 
 
@@ -361,7 +426,7 @@ def fond(par_nom, emprises, resume):
             continue
         g = propre(shape(f['geometry']))
         formes.append(g)
-        g = propre(g.simplify(0.0025))
+        g = propre(g.simplify(0.0009))   # une centaine de mètres : les côtes et les estuaires
         departements.append({'code': code, 'nom': f['properties']['nom'], 'g': coder_wgs(g)})
     france = propre(unary_union(formes))
 
@@ -425,7 +490,7 @@ def main():
     os.makedirs(SORTIE, exist_ok=True)
     par_code, par_nom = charger_communes()
     regions, denoms = tracer_appellations(par_code)
-    emprises, resume = ecrire_regions(regions, denoms)
+    emprises, resume = ecrire_regions(regions, denoms, indexer_communes(par_code))
     fond(par_nom, emprises, resume)
 
 

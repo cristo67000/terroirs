@@ -3,7 +3,7 @@
  * Service worker.
  *
  * Tout ce qu'il faut à l'application — pages, feuilles de style, scripts,
- * icônes, le guide et les tracés de la carte, région par région — est rangé
+ * icônes, le guide et les tracés de la carte, région par région, léger et fin — est rangé
  * d'un seul bloc, dans un cache propre à la version : « cache d'abord », et
  * hors ligne dès le premier lancement.
  *
@@ -15,7 +15,7 @@
  * `build/essais_statiques.mjs` compare les deux et échoue à la moindre différence.
  */
 
-const VERSION = 'v1.2.0';
+const VERSION = 'v1.3.0';
 const COQUILLE = 'terroirs-coquille-' + VERSION;
 
 const FICHIERS = [
@@ -64,6 +64,20 @@ const FICHIERS = [
   'data/carte/roussillon.json',
   'data/carte/savoie-bugey.json',
   'data/carte/sud-ouest.json',
+  'data/carte/alsace-fin.json',
+  'data/carte/beaujolais-fin.json',
+  'data/carte/bordeaux-fin.json',
+  'data/carte/bourgogne-fin.json',
+  'data/carte/champagne-fin.json',
+  'data/carte/corse-fin.json',
+  'data/carte/jura-fin.json',
+  'data/carte/languedoc-fin.json',
+  'data/carte/loire-fin.json',
+  'data/carte/provence-fin.json',
+  'data/carte/rhone-fin.json',
+  'data/carte/roussillon-fin.json',
+  'data/carte/savoie-bugey-fin.json',
+  'data/carte/sud-ouest-fin.json',
 ];
 
 /* La marque des requêtes d'installation : une adresse que personne n'a

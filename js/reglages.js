@@ -84,7 +84,7 @@
 
     const sources = bloc('La carte et ses sources');
     sources.appendChild(element('p', null, 'La carte est dessinée par l’application elle-même et ne charge aucune tuile. Les vignes viennent de la « Délimitation parcellaire des AOC viticoles » publiée par l’INAO sur data.gouv.fr (Licence Ouverte 2.0), simplifiée pour le téléphone : c’est l’aire où l’appellation peut être produite, pas le relevé des vignes plantées. Elle est indicative ; seuls les plans déposés en mairie font foi.'));
-    sources.appendChild(element('p', null, 'Quelques appellations dont le parcellaire n’est pas encore publié (la Champagne, Cassis, Bellet…) sont dessinées d’après la liste de leurs communes (INAO, « Aires géographiques des AOC/AOP ») : elles sont marquées « communes ». Les contours des départements et des communes viennent d’Etalab (contours administratifs, Licence Ouverte) ; les fleuves et les pays voisins de Natural Earth (domaine public).'));
+    sources.appendChild(element('p', null, 'Quelques appellations dont le parcellaire n’est pas encore publié (la Champagne, Cassis, Bellet…) sont dessinées d’après la liste de leurs communes (INAO, « Aires géographiques des AOC/AOP ») : elles sont marquées « communes ». Les contours des départements et des communes viennent d’Etalab (contours administratifs, Licence Ouverte) ; les cours d’eau, les estuaires et les lacs de France de la BD Carthage® 2017 (Sandre, IGN et agences de l’eau, Licence Ouverte) ; les pays voisins et leurs fleuves de Natural Earth (domaine public).'));
     zone.appendChild(sources);
 
     const sante = bloc('Avec modération');
