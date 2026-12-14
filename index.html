@@ -10,7 +10,7 @@
   <meta name="description" content="Les vins et les cépages de France, hors ligne : toutes les appellations région par région, une centaine de cépages, une carte détaillée des vignobles dessinée d'après les délimitations de l'INAO, les accords mets-vins dans les deux sens et les millésimes depuis 1990. Sans compte, sans publicité.">
   <meta name="theme-color" content="#5c142a">
   <!-- La version de la coquille, la même que dans sw.js. -->
-  <meta name="application-version" content="v1.3.0">
+  <meta name="application-version" content="v1.3.1">
   <title>Terroirs — vins et cépages de France</title>
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -80,6 +80,7 @@
 
     <!-- ————— Vins : l'accueil et la recherche ————— -->
     <section id="vue-vins" class="vue">
+      <h2 class="hors-vue">Les vins</h2>
       <div id="bloc-recherche">
         <input id="q" type="search" autocomplete="off" autocapitalize="off"
                autocorrect="off" spellcheck="false" enterkeyhint="search"
@@ -109,6 +110,7 @@
 
     <!-- ————— Carte ————— -->
     <section id="vue-carte" class="vue" hidden>
+      <h2 class="hors-vue">La carte des vignobles</h2>
       <div id="carte-regions" class="filtres" role="group" aria-label="Aller à une région"></div>
       <div id="carte-cadre" class="carte-cadre">
         <canvas id="carte-toile" aria-label="Carte des vignobles de France"></canvas>
@@ -214,14 +216,13 @@
   <script src="js/fiche.js"></script>
   <script src="js/vins.js"></script>
   <script src="js/cepages.js"></script>
-  <script src="js/carte.js"></script>
   <script src="js/accords.js"></script>
   <script src="js/millesimes.js"></script>
   <script src="js/guide.js"></script>
   <script src="js/lecture.js"></script>
   <script src="js/album.js"></script>
-  <script src="js/etiquettes.js"></script>
   <script src="js/reglages.js"></script>
+  <!-- js/carte.js et js/etiquettes.js viennent à la première ouverture de leur onglet (js/app.js). -->
   <script src="js/app.js"></script>
   <script src="js/demarrage.js"></script>
 </body>

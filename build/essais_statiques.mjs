@@ -37,6 +37,13 @@ for (const f of liste) {
 }
 const charges = new Set(['./', 'index.html', 'confidentialite.html', 'manifest.webmanifest', 'data/manifeste.json', 'data/guide.json']);
 for (const m of index.matchAll(/(?:src|href)="([^"#?]+\.(?:js|css|png))"/g)) charges.add(m[1]);
+/* les scripts que js/app.js fait venir à la demande (carte, album) */
+const tardifs = Array.from(/const TARDIFS = \{([^}]*)\}/.exec(lire('js/app.js'))[1].matchAll(/'(js\/[^']+\.js)'/g), (m) => m[1]);
+verifier('scripts à la demande : carte et album', tardifs.length === 2, tardifs.join(', '));
+for (const f of tardifs) {
+  verifier('à la demande, donc absent de index.html : ' + f, !index.includes('src="' + f + '"'));
+  charges.add(f);
+}
 for (const f of fs.readdirSync(path.join(RACINE, 'data', 'carte'))) charges.add('data/carte/' + f);
 const man = JSON.parse(lire('manifest.webmanifest'));
 for (const i of man.icons) charges.add(i.src);

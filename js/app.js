@@ -15,6 +15,46 @@
   const TAILLES = [14.5, 16, 18, 20.5];
   const defilement = {};
 
+  /* La carte et l'album pèsent lourd et ne servent qu'à leur onglet : leur
+   * script ne vient qu'à la première demande. D'ici là, une façade tient leur
+   * place sous le même nom : elle fait venir le script, puis passe l'appel au
+   * module, qui la remplace en s'installant. Le reste de l'application les
+   * appelle donc comme s'ils étaient là.
+   * ⚠ `build/essais_statiques.mjs` lit ces adresses pour la liste de sw.js. */
+  const TARDIFS = { Carte: 'js/carte.js', Etiquettes: 'js/etiquettes.js' };
+  const venues = {};
+
+  function faireVenir(nom) {
+    if (!venues[nom]) {
+      venues[nom] = new Promise((resoudre, rejeter) => {
+        const script = document.createElement('script');
+        script.src = TARDIFS[nom];
+        script.onload = () => { racine[nom].brancher(); resoudre(racine[nom]); };
+        script.onerror = () => {
+          script.remove();
+          delete venues[nom];   // on pourra réessayer
+          rejeter(new Error(TARDIFS[nom]));
+        };
+        document.head.appendChild(script);
+      });
+    }
+    return venues[nom];
+  }
+
+  function facade(nom, methodes, reste) {
+    const f = Object.assign({ brancher() { /* le module se branche à son arrivée */ } }, reste);
+    for (const m of methodes) {
+      f[m] = (...arguments_) => faireVenir(nom).then(
+        (module) => module[m](...arguments_),
+        () => Outils.annoncer('Cet écran n’a pas pu se charger. Vérifiez la connexion, puis réessayez.'));
+    }
+    racine[nom] = f;
+  }
+
+  facade('Carte', ['montrer', 'montrerAppellation', 'montrerRegion'],
+    { etat: { pret: false, zoom: 0, selection: null, dessin: 0, regions: [], fines: [] } });
+  facade('Etiquettes', ['montrer', 'surRetour']);
+
   function appliquerReglages() {
     const html = document.documentElement;
     if (reglages.theme === 'clair' || reglages.theme === 'sombre') html.setAttribute('data-theme', reglages.theme);
@@ -138,11 +178,9 @@
     Fiche.brancher();
     Vins.brancher();
     Cepages.brancher();
-    Carte.brancher();
     Accords.brancher();
     Millesimes.brancher();
     GuideVue.brancher();
-    Etiquettes.brancher();
     Reglages.brancher({ manifeste: donnees.manifeste });
 
     for (const b of document.querySelectorAll('#onglets button, #barre button[data-vue]')) {

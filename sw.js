@@ -11,11 +11,12 @@
  * qu'au feu vert du bandeau (js/demarrage.js) : une page ne reçoit jamais
  * qu'un jeu complet d'une seule version.
  *
- * ⚠ La liste ci-dessous doit rester celle des fichiers que la page charge :
+ * ⚠ La liste ci-dessous doit rester celle des fichiers que la page charge
+ * (y compris js/carte.js et js/etiquettes.js, que js/app.js fait venir à la demande) :
  * `build/essais_statiques.mjs` compare les deux et échoue à la moindre différence.
  */
 
-const VERSION = 'v1.3.0';
+const VERSION = 'v1.3.1';
 const COQUILLE = 'terroirs-coquille-' + VERSION;
 
 const FICHIERS = [
