@@ -10,7 +10,7 @@
   <meta name="description" content="Les vins et les cépages de France, hors ligne : toutes les appellations région par région, une centaine de cépages, une carte détaillée des vignobles dessinée d'après les délimitations de l'INAO, les accords mets-vins dans les deux sens et les millésimes depuis 1990. Sans compte, sans publicité.">
   <meta name="theme-color" content="#5c142a">
   <!-- La version de la coquille, la même que dans sw.js. -->
-  <meta name="application-version" content="v1.3.1">
+  <meta name="application-version" content="v1.3.2">
   <title>Terroirs — vins et cépages de France</title>
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -32,6 +32,9 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/icon-192.png" type="image/png">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <!-- Les données du démarrage partent en même temps que les scripts, au lieu de les attendre. -->
+  <link rel="preload" href="data/manifeste.json" as="fetch" crossorigin>
+  <link rel="preload" href="data/guide.json" as="fetch" crossorigin>
   <link rel="stylesheet" href="css/theme.css">
   <link rel="stylesheet" href="css/app.css">
   <link rel="stylesheet" href="css/carte.css">
@@ -209,21 +212,25 @@
     <div id="fiche-contenu"></div>
   </aside>
 
-  <script src="js/outils.js"></script>
-  <script src="js/memoire.js"></script>
-  <script src="js/donnees.js"></script>
-  <script src="js/rendu.js"></script>
-  <script src="js/fiche.js"></script>
-  <script src="js/vins.js"></script>
-  <script src="js/cepages.js"></script>
-  <script src="js/accords.js"></script>
-  <script src="js/millesimes.js"></script>
-  <script src="js/guide.js"></script>
-  <script src="js/lecture.js"></script>
-  <script src="js/album.js"></script>
-  <script src="js/reglages.js"></script>
+  <!-- `defer` : avec une politique de sécurité en balise meta, le navigateur
+       n'anticipe plus le téléchargement des scripts ; sans `defer`, ils
+       viendraient un par un, chacun attendant le précédent. L'ordre
+       d'exécution reste celui de la page. -->
+  <script defer src="js/outils.js"></script>
+  <script defer src="js/memoire.js"></script>
+  <script defer src="js/donnees.js"></script>
+  <script defer src="js/rendu.js"></script>
+  <script defer src="js/fiche.js"></script>
+  <script defer src="js/vins.js"></script>
+  <script defer src="js/cepages.js"></script>
+  <script defer src="js/accords.js"></script>
+  <script defer src="js/millesimes.js"></script>
+  <script defer src="js/guide.js"></script>
+  <script defer src="js/lecture.js"></script>
+  <script defer src="js/album.js"></script>
+  <script defer src="js/reglages.js"></script>
   <!-- js/carte.js et js/etiquettes.js viennent à la première ouverture de leur onglet (js/app.js). -->
-  <script src="js/app.js"></script>
-  <script src="js/demarrage.js"></script>
+  <script defer src="js/app.js"></script>
+  <script defer src="js/demarrage.js"></script>
 </body>
 </html>
